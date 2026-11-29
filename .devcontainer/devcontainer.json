@@ -1,0 +1,15 @@
+{
+    "name": "MAI OOP Lab 04",
+    "image": "mcr.microsoft.com/devcontainers/cpp:noble",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/cpp_training/lab04,type=bind",
+    "workspaceFolder": "/workspaces/cpp_training/lab04",
+    "remoteUser": "vscode",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.cmake-tools"
+            ]
+        }
+    }
+}
