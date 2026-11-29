@@ -14,7 +14,7 @@ public:
     virtual Device* clone() const = 0;
 
     explicit operator double() const;
-    static void setFrequency(double frequency);
+    static bool setFrequency(double frequency);
     static double frequency();
 
 private:

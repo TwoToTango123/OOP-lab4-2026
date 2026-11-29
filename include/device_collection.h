@@ -19,11 +19,11 @@ public:
     ~DeviceCollection();
 
     void add(const Device& device);
-    void remove(std::size_t index);
+    bool remove(std::size_t index);
     void clear();
     std::size_t size() const;
-    Device& at(std::size_t index);
-    const Device& at(std::size_t index) const;
+    Device* at(std::size_t index);
+    const Device* at(std::size_t index) const;
     double totalMetric() const;
     TypeCounts countTypes() const;
 

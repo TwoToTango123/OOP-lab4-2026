@@ -1,17 +1,13 @@
 #include "device_collection.h"
 
-#include <stdexcept>
 #include <utility>
 
 DeviceCollection::DeviceCollection(const DeviceCollection& other) {
-    try {
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            add(*other.data_[i]);
-        }
-    } catch (...) {
-        clear();
-        throw;
+    DeviceCollection copy;
+    for (std::size_t i = 0; i < other.size_; ++i) {
+        copy.add(*other.data_[i]);
     }
+    *this = std::move(copy);
 }
 
 DeviceCollection& DeviceCollection::operator=(const DeviceCollection& other) {
@@ -44,30 +40,30 @@ DeviceCollection::~DeviceCollection() {
 }
 
 void DeviceCollection::add(const Device& device) {
-    Device** new_data = new Device*[size_ + 1];
+    DeviceCollection expanded;
+    expanded.data_ = new Device*[size_ + 1]{};
+    expanded.size_ = size_ + 1;
+    expanded.data_[size_] = device.clone();
     for (std::size_t i = 0; i < size_; ++i) {
-        new_data[i] = data_[i];
-    }
-    try {
-        new_data[size_] = device.clone();
-    } catch (...) {
-        delete[] new_data;
-        throw;
+        expanded.data_[i] = data_[i];
     }
     delete[] data_;
-    data_ = new_data;
-    ++size_;
+    data_ = expanded.data_;
+    size_ = expanded.size_;
+    expanded.data_ = nullptr;
+    expanded.size_ = 0;
 }
 
-void DeviceCollection::remove(std::size_t index) {
+bool DeviceCollection::remove(std::size_t index) {
     if (index >= size_) {
-        throw std::out_of_range("Invalid device index");
+        return false;
     }
     delete data_[index];
     for (std::size_t i = index; i + 1 < size_; ++i) {
         data_[i] = data_[i + 1];
     }
     --size_;
+    return true;
 }
 
 void DeviceCollection::clear() {
@@ -83,18 +79,18 @@ std::size_t DeviceCollection::size() const {
     return size_;
 }
 
-Device& DeviceCollection::at(std::size_t index) {
+Device* DeviceCollection::at(std::size_t index) {
     if (index >= size_) {
-        throw std::out_of_range("Invalid device index");
+        return nullptr;
     }
-    return *data_[index];
+    return data_[index];
 }
 
-const Device& DeviceCollection::at(std::size_t index) const {
+const Device* DeviceCollection::at(std::size_t index) const {
     if (index >= size_) {
-        throw std::out_of_range("Invalid device index");
+        return nullptr;
     }
-    return *data_[index];
+    return data_[index];
 }
 
 double DeviceCollection::totalMetric() const {

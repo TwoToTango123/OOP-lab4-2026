@@ -4,7 +4,6 @@
 #include <limits>
 #include <numbers>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -42,7 +41,7 @@ TEST_F(ElectronicsTest, FrequencyChangesReactiveMetrics) {
 TEST_F(ElectronicsTest, ResistorTolerance) {
     DeviceCollection devices;
     devices.add(Resistor(100, 5));
-    const auto* resistor = dynamic_cast<const Resistor*>(&devices.at(0));
+    const auto* resistor = dynamic_cast<const Resistor*>(devices.at(0));
     ASSERT_NE(resistor, nullptr);
     EXPECT_DOUBLE_EQ(resistor->tolerance(), 5.0);
 }
@@ -50,7 +49,7 @@ TEST_F(ElectronicsTest, ResistorTolerance) {
 TEST_F(ElectronicsTest, CapacitorElectrolyticFlag) {
     DeviceCollection devices;
     devices.add(Capacitor(1e-6, true));
-    const auto* capacitor = dynamic_cast<const Capacitor*>(&devices.at(0));
+    const auto* capacitor = dynamic_cast<const Capacitor*>(devices.at(0));
     ASSERT_NE(capacitor, nullptr);
     EXPECT_TRUE(capacitor->isElectrolytic());
 }
@@ -58,7 +57,7 @@ TEST_F(ElectronicsTest, CapacitorElectrolyticFlag) {
 TEST_F(ElectronicsTest, InductorAirCoreFlag) {
     DeviceCollection devices;
     devices.add(Inductor(0.1, false));
-    const auto* inductor = dynamic_cast<const Inductor*>(&devices.at(0));
+    const auto* inductor = dynamic_cast<const Inductor*>(devices.at(0));
     ASSERT_NE(inductor, nullptr);
     EXPECT_FALSE(inductor->isAirCore());
 }
@@ -188,20 +187,26 @@ TEST_F(ElectronicsTest, ExplicitDoubleConversion) {
 TEST_F(ElectronicsTest, ZeroAndNegativeParameters) {
     EXPECT_DOUBLE_EQ(Resistor().metric(), 0.0);
     EXPECT_DOUBLE_EQ(Inductor().metric(), 0.0);
-    EXPECT_THROW(Resistor(-1, 5), std::invalid_argument);
-    EXPECT_THROW(Resistor(1, -1), std::invalid_argument);
-    EXPECT_THROW(Resistor(1, 101), std::invalid_argument);
-    EXPECT_THROW(Capacitor(0), std::invalid_argument);
-    EXPECT_THROW(Capacitor(-1), std::invalid_argument);
-    EXPECT_THROW(Inductor(-1), std::invalid_argument);
+    EXPECT_DOUBLE_EQ(Resistor(-1, 5).metric(), 0.0);
+    EXPECT_DOUBLE_EQ(Inductor(-1).metric(), 0.0);
+    EXPECT_NEAR(Capacitor(0).metric(), 3183.098861837907, EPS);
+    EXPECT_NEAR(Capacitor(-1).metric(), 3183.098861837907, EPS);
+    std::ostringstream output;
+    output << Resistor(1, -1) << '\n' << Resistor(1, 101);
+    EXPECT_EQ(output.str(), "Resistor: R= 1 tol= 0 % metric= 1\nResistor: R= 1 tol= 0 % metric= 1");
 }
 
 TEST_F(ElectronicsTest, InvalidFrequencyAndNonfiniteFields) {
-    EXPECT_THROW(Device::setFrequency(0), std::invalid_argument);
-    EXPECT_THROW(Device::setFrequency(-1), std::invalid_argument);
-    EXPECT_THROW(Device::setFrequency(std::numeric_limits<double>::infinity()), std::invalid_argument);
-    EXPECT_THROW(Capacitor(std::numeric_limits<double>::quiet_NaN()), std::invalid_argument);
+    EXPECT_FALSE(Device::setFrequency(0));
+    EXPECT_FALSE(Device::setFrequency(-1));
+    EXPECT_FALSE(Device::setFrequency(std::numeric_limits<double>::infinity()));
+    EXPECT_FALSE(Device::setFrequency(std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_DOUBLE_EQ(Resistor(std::numeric_limits<double>::infinity(), 5).metric(), 0.0);
+    EXPECT_DOUBLE_EQ(Inductor(std::numeric_limits<double>::quiet_NaN()).metric(), 0.0);
+    EXPECT_NEAR(Capacitor(std::numeric_limits<double>::quiet_NaN()).metric(), 3183.098861837907, EPS);
     EXPECT_DOUBLE_EQ(Device::frequency(), 50.0);
+    EXPECT_TRUE(Device::setFrequency(100.0));
+    EXPECT_DOUBLE_EQ(Device::frequency(), 100.0);
 }
 
 TEST_F(ElectronicsTest, EmptyCollection) {
@@ -210,7 +215,7 @@ TEST_F(ElectronicsTest, EmptyCollection) {
     EXPECT_DOUBLE_EQ(devices.totalMetric(), 0.0);
     const TypeCounts counts = devices.countTypes();
     EXPECT_EQ(counts.resistors + counts.capacitors + counts.inductors, 0u);
-    EXPECT_THROW(devices.at(0), std::out_of_range);
+    EXPECT_EQ(devices.at(0), nullptr);
 }
 
 TEST_F(ElectronicsTest, AddStoresAnIndependentCopy) {
@@ -219,8 +224,12 @@ TEST_F(ElectronicsTest, AddStoresAnIndependentCopy) {
     devices.add(resistor);
     std::istringstream input("200 10");
     ASSERT_TRUE(input >> resistor);
-    EXPECT_DOUBLE_EQ(devices.at(0).metric(), 100.0);
-    EXPECT_NE(&devices.at(0), &resistor);
+    EXPECT_DOUBLE_EQ(devices.at(0)->metric(), 100.0);
+    EXPECT_NE(devices.at(0), &resistor);
+    devices.add(*devices.at(0));
+    EXPECT_EQ(devices.size(), 2u);
+    EXPECT_NE(devices.at(0), devices.at(1));
+    EXPECT_DOUBLE_EQ(devices.totalMetric(), 200.0);
 }
 
 TEST_F(ElectronicsTest, RemovesAndClearsObjects) {
@@ -228,29 +237,34 @@ TEST_F(ElectronicsTest, RemovesAndClearsObjects) {
     devices.add(Resistor(100, 5));
     devices.add(Capacitor(1e-6));
     devices.add(Inductor(0.1));
-    devices.remove(1);
+    EXPECT_TRUE(devices.remove(1));
     EXPECT_EQ(devices.size(), 2u);
     EXPECT_NEAR(devices.totalMetric(), 131.415926535898, EPS);
     EXPECT_EQ(devices.countTypes().capacitors, 0u);
-    EXPECT_THROW(devices.remove(2), std::out_of_range);
-    EXPECT_THROW(devices.at(2), std::out_of_range);
+    EXPECT_FALSE(devices.remove(2));
+    EXPECT_EQ(devices.at(2), nullptr);
     devices.clear();
     devices.clear();
     EXPECT_EQ(devices.size(), 0u);
+    EXPECT_FALSE(devices.remove(0));
     devices.add(Resistor(7, 1));
     EXPECT_DOUBLE_EQ(devices.totalMetric(), 7.0);
+    EXPECT_TRUE(devices.remove(0));
+    EXPECT_EQ(devices.at(0), nullptr);
 }
 
 TEST_F(ElectronicsTest, CopyConstructorCopiesObjectsDeeply) {
     DeviceCollection original;
     original.add(Resistor(100, 5));
     original.add(Capacitor(1e-6, true));
+    original.add(Inductor(0.1, true));
     DeviceCollection copy(original);
-    EXPECT_NE(&copy.at(0), &original.at(0));
+    EXPECT_NE(copy.at(0), original.at(0));
     original.clear();
-    EXPECT_EQ(copy.size(), 2u);
-    EXPECT_NEAR(copy.totalMetric(), 3283.098861837907, EPS);
+    EXPECT_EQ(copy.size(), 3u);
+    EXPECT_NEAR(copy.totalMetric(), 3314.514788373805, EPS);
     EXPECT_EQ(copy.countTypes().capacitors, 1u);
+    EXPECT_EQ(copy.countTypes().inductors, 1u);
 }
 
 TEST_F(ElectronicsTest, CopyAssignmentReplacesOldObjects) {
@@ -258,7 +272,7 @@ TEST_F(ElectronicsTest, CopyAssignmentReplacesOldObjects) {
     original.add(Resistor(100, 5));
     copy.add(Inductor(0.1));
     copy = original;
-    EXPECT_NE(&copy.at(0), &original.at(0));
+    EXPECT_NE(copy.at(0), original.at(0));
     original.clear();
     EXPECT_EQ(copy.size(), 1u);
     EXPECT_DOUBLE_EQ(copy.totalMetric(), 100.0);
@@ -269,10 +283,10 @@ TEST_F(ElectronicsTest, CopyAssignmentReplacesOldObjects) {
 TEST_F(ElectronicsTest, MoveConstructorTransfersOwnership) {
     DeviceCollection original;
     original.add(Resistor(100, 5));
-    const Device* address = &original.at(0);
+    const Device* address = original.at(0);
     DeviceCollection moved(std::move(original));
     EXPECT_EQ(original.size(), 0u);
-    EXPECT_EQ(&moved.at(0), address);
+    EXPECT_EQ(moved.at(0), address);
     original.add(Inductor(0.1));
     EXPECT_EQ(original.size(), 1u);
 }
@@ -281,11 +295,11 @@ TEST_F(ElectronicsTest, MoveAssignmentTransfersOwnership) {
     DeviceCollection original, moved;
     original.add(Resistor(100, 5));
     moved.add(Capacitor(1e-6));
-    const Device* address = &original.at(0);
+    const Device* address = original.at(0);
     moved = std::move(original);
     EXPECT_EQ(original.size(), 0u);
     EXPECT_EQ(moved.size(), 1u);
-    EXPECT_EQ(&moved.at(0), address);
+    EXPECT_EQ(moved.at(0), address);
     DeviceCollection& same = moved;
     moved = std::move(same);
     EXPECT_DOUBLE_EQ(moved.totalMetric(), 100.0);

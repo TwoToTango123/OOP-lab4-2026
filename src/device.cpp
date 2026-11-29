@@ -6,7 +6,6 @@
 #include <limits>
 #include <numbers>
 #include <ostream>
-#include <stdexcept>
 #include <string>
 
 static bool readLabel(std::istream& input, const std::string& expected) {
@@ -20,11 +19,12 @@ static bool readLabel(std::istream& input, const std::string& expected) {
 
 double Device::frequency_ = 50.0;
 
-void Device::setFrequency(double frequency) {
+bool Device::setFrequency(double frequency) {
     if (!std::isfinite(frequency) || frequency <= 0.0) {
-        throw std::invalid_argument("Frequency must be positive");
+        return false;
     }
     frequency_ = frequency;
+    return true;
 }
 
 double Device::frequency() {
@@ -51,9 +51,11 @@ bool operator==(const Device& left, const Device& right) {
 
 Resistor::Resistor(double resistance, double tolerance)
     : resistance_(resistance), tolerance_(tolerance) {
-    if (!std::isfinite(resistance) || resistance < 0.0 ||
-        !std::isfinite(tolerance) || tolerance < 0.0 || tolerance > 100.0) {
-        throw std::invalid_argument("Invalid resistance or tolerance");
+    if (!std::isfinite(resistance) || resistance < 0.0) {
+        resistance_ = 0.0;
+    }
+    if (!std::isfinite(tolerance) || tolerance < 0.0 || tolerance > 100.0) {
+        tolerance_ = 0.0;
     }
 }
 
@@ -103,7 +105,7 @@ void Resistor::read(std::istream& input) {
 Capacitor::Capacitor(double capacitance, bool polar)
     : capacitance_(capacitance), polar_(polar) {
     if (!std::isfinite(capacitance) || capacitance <= 0.0) {
-        throw std::invalid_argument("Capacitance must be positive");
+        capacitance_ = 1e-6;
     }
 }
 
@@ -153,7 +155,7 @@ void Capacitor::read(std::istream& input) {
 Inductor::Inductor(double inductance, bool air_core)
     : inductance_(inductance), air_core_(air_core) {
     if (!std::isfinite(inductance) || inductance < 0.0) {
-        throw std::invalid_argument("Inductance must be nonnegative");
+        inductance_ = 0.0;
     }
 }
 
