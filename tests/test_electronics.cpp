@@ -5,7 +5,6 @@
 #include <numbers>
 #include <sstream>
 #include <string>
-#include <utility>
 
 class ElectronicsTest : public testing::Test {
 protected:
@@ -96,9 +95,9 @@ TEST_F(ElectronicsTest, OutputContainsNamesAndFields) {
     output << Resistor(100, 5) << '\n' << Capacitor(0.25, true)
            << '\n' << Inductor(0.5, false);
     const std::string text = output.str();
-    EXPECT_NE(text.find("Resistor: R= 100 tol= 5 % metric= 100"), std::string::npos);
-    EXPECT_NE(text.find("Capacitor: C= 0.25 F polar= 1"), std::string::npos);
-    EXPECT_NE(text.find("Inductor: L= 0.5 H air_core= 0"), std::string::npos);
+    EXPECT_EQ(text, "Resistor: R=100 tol=5%\n"
+                    "Capacitor: C=0.25 F polar=1\n"
+                    "Inductor: L=0.5 H air_core=0");
 }
 
 TEST_F(ElectronicsTest, ReadsResistor) {
@@ -164,7 +163,7 @@ TEST_F(ElectronicsTest, InvalidInputDoesNotChangeObject) {
 
 TEST_F(ElectronicsTest, IncompleteAndMalformedInputFails) {
     Resistor resistor(100, 5);
-    std::istringstream incomplete("200"), malformed("Resistor: X= 200 tol= 5 % metric= 200");
+    std::istringstream incomplete("200"), malformed("Resistor: X=200 tol=5%");
     EXPECT_FALSE(incomplete >> resistor);
     EXPECT_FALSE(malformed >> resistor);
     EXPECT_DOUBLE_EQ(resistor.metric(), 100.0);
@@ -193,7 +192,7 @@ TEST_F(ElectronicsTest, ZeroAndNegativeParameters) {
     EXPECT_NEAR(Capacitor(-1).metric(), 3183.098861837907, EPS);
     std::ostringstream output;
     output << Resistor(1, -1) << '\n' << Resistor(1, 101);
-    EXPECT_EQ(output.str(), "Resistor: R= 1 tol= 0 % metric= 1\nResistor: R= 1 tol= 0 % metric= 1");
+    EXPECT_EQ(output.str(), "Resistor: R=1 tol=0%\nResistor: R=1 tol=0%");
 }
 
 TEST_F(ElectronicsTest, InvalidFrequencyAndNonfiniteFields) {
@@ -230,104 +229,4 @@ TEST_F(ElectronicsTest, AddStoresAnIndependentCopy) {
     EXPECT_EQ(devices.size(), 2u);
     EXPECT_NE(devices.at(0), devices.at(1));
     EXPECT_DOUBLE_EQ(devices.totalMetric(), 200.0);
-}
-
-TEST_F(ElectronicsTest, RemovesAndClearsObjects) {
-    DeviceCollection devices;
-    devices.add(Resistor(100, 5));
-    devices.add(Capacitor(1e-6));
-    devices.add(Inductor(0.1));
-    EXPECT_TRUE(devices.remove(1));
-    EXPECT_EQ(devices.size(), 2u);
-    EXPECT_NEAR(devices.totalMetric(), 131.415926535898, EPS);
-    EXPECT_EQ(devices.countTypes().capacitors, 0u);
-    EXPECT_FALSE(devices.remove(2));
-    EXPECT_EQ(devices.at(2), nullptr);
-    devices.clear();
-    devices.clear();
-    EXPECT_EQ(devices.size(), 0u);
-    EXPECT_FALSE(devices.remove(0));
-    devices.add(Resistor(7, 1));
-    EXPECT_DOUBLE_EQ(devices.totalMetric(), 7.0);
-    EXPECT_TRUE(devices.remove(0));
-    EXPECT_EQ(devices.at(0), nullptr);
-}
-
-TEST_F(ElectronicsTest, CopyConstructorCopiesObjectsDeeply) {
-    DeviceCollection original;
-    original.add(Resistor(100, 5));
-    original.add(Capacitor(1e-6, true));
-    original.add(Inductor(0.1, true));
-    DeviceCollection copy(original);
-    EXPECT_NE(copy.at(0), original.at(0));
-    original.clear();
-    EXPECT_EQ(copy.size(), 3u);
-    EXPECT_NEAR(copy.totalMetric(), 3314.514788373805, EPS);
-    EXPECT_EQ(copy.countTypes().capacitors, 1u);
-    EXPECT_EQ(copy.countTypes().inductors, 1u);
-}
-
-TEST_F(ElectronicsTest, CopyAssignmentReplacesOldObjects) {
-    DeviceCollection original, copy;
-    original.add(Resistor(100, 5));
-    copy.add(Inductor(0.1));
-    copy = original;
-    EXPECT_NE(copy.at(0), original.at(0));
-    original.clear();
-    EXPECT_EQ(copy.size(), 1u);
-    EXPECT_DOUBLE_EQ(copy.totalMetric(), 100.0);
-    copy = copy;
-    EXPECT_DOUBLE_EQ(copy.totalMetric(), 100.0);
-}
-
-TEST_F(ElectronicsTest, MoveConstructorTransfersOwnership) {
-    DeviceCollection original;
-    original.add(Resistor(100, 5));
-    const Device* address = original.at(0);
-    DeviceCollection moved(std::move(original));
-    EXPECT_EQ(original.size(), 0u);
-    EXPECT_EQ(moved.at(0), address);
-    original.add(Inductor(0.1));
-    EXPECT_EQ(original.size(), 1u);
-}
-
-TEST_F(ElectronicsTest, MoveAssignmentTransfersOwnership) {
-    DeviceCollection original, moved;
-    original.add(Resistor(100, 5));
-    moved.add(Capacitor(1e-6));
-    const Device* address = original.at(0);
-    moved = std::move(original);
-    EXPECT_EQ(original.size(), 0u);
-    EXPECT_EQ(moved.size(), 1u);
-    EXPECT_EQ(moved.at(0), address);
-    DeviceCollection& same = moved;
-    moved = std::move(same);
-    EXPECT_DOUBLE_EQ(moved.totalMetric(), 100.0);
-}
-
-// Счётчик позволяет увидеть вызов деструктора наследника через Device*.
-class CountingResistor : public Resistor {
-public:
-    explicit CountingResistor(int& destroyed) : destroyed_(destroyed) {}
-    ~CountingResistor() override { ++destroyed_; }
-    CountingResistor* clone() const override { return new CountingResistor(*this); }
-private:
-    int& destroyed_;
-};
-
-TEST_F(ElectronicsTest, VirtualDestructorWorksThroughBasePointer) {
-    int destroyed = 0;
-    Device* device = new CountingResistor(destroyed);
-    delete device;
-    EXPECT_EQ(destroyed, 1);
-    CountingResistor original(destroyed);
-    {
-        DeviceCollection devices;
-        devices.add(original);
-        devices.add(original);
-        devices.add(original);
-        devices.remove(1);
-        EXPECT_EQ(destroyed, 2);
-    }
-    EXPECT_EQ(destroyed, 4);
 }

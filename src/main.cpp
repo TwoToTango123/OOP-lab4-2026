@@ -60,16 +60,8 @@ int main() {
     std::cout << "\nf = " << Device::frequency() << " Гц; metric — в Омах\n";
     for (std::size_t i = 0; i < devices.size(); ++i) {
         const Device* device = devices.at(i);
-        std::cout << *device << '\n';
-        if (const auto* resistor = dynamic_cast<const Resistor*>(device)) {
-            std::cout << "Допуск: " << resistor->tolerance() << "%\n";
-        }
-        if (const auto* capacitor = dynamic_cast<const Capacitor*>(device)) {
-            std::cout << "Электролитический: " << capacitor->isElectrolytic() << '\n';
-        }
-        if (const auto* inductor = dynamic_cast<const Inductor*>(device)) {
-            std::cout << "Воздушный сердечник: " << inductor->isAirCore() << '\n';
-        }
+        std::cout << *device << '\n'
+                  << "metric() = " << device->metric() << '\n';
     }
     const TypeCounts counts = devices.countTypes();
     std::cout << "Суммарная метрика: " << devices.totalMetric() << '\n'

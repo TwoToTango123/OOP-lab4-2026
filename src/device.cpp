@@ -9,10 +9,12 @@
 #include <string>
 
 static bool readLabel(std::istream& input, const std::string& expected) {
-    std::string label;
-    if (!(input >> label) || label != expected) {
-        input.setstate(std::ios::failbit);
-        return false;
+    for (char expected_char : expected) {
+        char current_char;
+        if (!(input >> current_char) || current_char != expected_char) {
+            input.setstate(std::ios::failbit);
+            return false;
+        }
     }
     return true;
 }
@@ -74,8 +76,7 @@ Resistor* Resistor::clone() const {
 void Resistor::print(std::ostream& output) const {
     const auto old_precision = output.precision();
     output << std::setprecision(std::numeric_limits<double>::max_digits10)
-           << "Resistor: R= " << resistance_ << " tol= " << tolerance_
-           << " % metric= " << metric();
+           << "Resistor: R=" << resistance_ << " tol=" << tolerance_ << '%';
     output.precision(old_precision);
 }
 
@@ -83,11 +84,9 @@ void Resistor::read(std::istream& input) {
     double resistance, tolerance;
     input >> std::ws;
     if (input.peek() == 'R') {
-        double printed_metric;
         if (!readLabel(input, "Resistor:") || !readLabel(input, "R=") ||
             !(input >> resistance) || !readLabel(input, "tol=") ||
-            !(input >> tolerance) || !readLabel(input, "%") ||
-            !readLabel(input, "metric=") || !(input >> printed_metric)) {
+            !(input >> tolerance) || !readLabel(input, "%")) {
             return;
         }
     } else if (!(input >> resistance >> tolerance)) {
@@ -124,8 +123,7 @@ Capacitor* Capacitor::clone() const {
 void Capacitor::print(std::ostream& output) const {
     const auto old_precision = output.precision();
     output << std::setprecision(std::numeric_limits<double>::max_digits10)
-           << "Capacitor: C= " << capacitance_ << " F polar= " << (polar_ ? 1 : 0)
-           << " metric= " << metric();
+           << "Capacitor: C=" << capacitance_ << " F polar=" << (polar_ ? 1 : 0);
     output.precision(old_precision);
 }
 
@@ -134,11 +132,9 @@ void Capacitor::read(std::istream& input) {
     int polar;
     input >> std::ws;
     if (input.peek() == 'C') {
-        double printed_metric;
         if (!readLabel(input, "Capacitor:") || !readLabel(input, "C=") ||
             !(input >> capacitance) || !readLabel(input, "F") ||
-            !readLabel(input, "polar=") || !(input >> polar) ||
-            !readLabel(input, "metric=") || !(input >> printed_metric)) {
+            !readLabel(input, "polar=") || !(input >> polar)) {
             return;
         }
     } else if (!(input >> capacitance >> polar)) {
@@ -174,8 +170,7 @@ Inductor* Inductor::clone() const {
 void Inductor::print(std::ostream& output) const {
     const auto old_precision = output.precision();
     output << std::setprecision(std::numeric_limits<double>::max_digits10)
-           << "Inductor: L= " << inductance_ << " H air_core= " << (air_core_ ? 1 : 0)
-           << " metric= " << metric();
+           << "Inductor: L=" << inductance_ << " H air_core=" << (air_core_ ? 1 : 0);
     output.precision(old_precision);
 }
 
@@ -184,11 +179,9 @@ void Inductor::read(std::istream& input) {
     int air_core;
     input >> std::ws;
     if (input.peek() == 'I') {
-        double printed_metric;
         if (!readLabel(input, "Inductor:") || !readLabel(input, "L=") ||
             !(input >> inductance) || !readLabel(input, "H") ||
-            !readLabel(input, "air_core=") || !(input >> air_core) ||
-            !readLabel(input, "metric=") || !(input >> printed_metric)) {
+            !readLabel(input, "air_core=") || !(input >> air_core)) {
             return;
         }
     } else if (!(input >> inductance >> air_core)) {
